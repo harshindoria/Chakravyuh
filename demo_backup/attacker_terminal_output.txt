@@ -1,0 +1,31 @@
+Attacker 203.0.113.77 → http://localhost:8000  (UA: sqlmap/1.7-dev (demo))
+
+[1] Recon: probing for sensitive paths
+  200 GET  /                                1650B 
+  200 GET  /admin                           1214B 
+  200 GET  /.env                            495B 
+  403 GET  /phpmyadmin                      969B 
+
+[2] Credential attack: guesses, then SQL injection login bypass
+  200 POST /login                           1122B admin/admin
+  200 POST /login                           1122B admin/password123
+  200 POST /login                           1122B admin/Welcome@1
+  200 POST /login                           1122B admin' OR 1=1 --
+  → login bypass SUCCEEDED (attacker thinks they're in)
+
+[3] Explore: switching to a browser for manual exploration
+  200 GET  /admin                           3910B 
+  200 GET  /admin/users                     2066B 
+  200 GET  /files                           1720B 
+  → found employees: Ananya Kulkarni, Rohan Mehra, Kavya Iyer, Vikram Rathore…
+
+[4] Exfiltrate: downloading sensitive files
+  200 GET  /files/f1/download               3171B Vendor_Specs_2026.pdf
+  200 GET  /files/f3/download               495B internal_credentials_backup.txt
+  → stole 3171 B PDF + 495 B credentials file
+
+[5] Attacker opens the stolen files on their own machine (viewer follows embedded links)
+  200 GET  /c/EPU5nFZgfWOoAjhk.pdf          70B (canary)
+  200 GET  /c/alMgO1TqG1iuCQ-W              70B (canary)
+
+Attack complete. Now: Generate Rules → Apply & Seal on the dashboard, then run:  python simulator/attack.py --after-seal

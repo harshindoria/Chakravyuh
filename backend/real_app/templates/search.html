@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>{{ heading }}</h1>
+  <form class="inline" method="get" action="/search">
+    <input type="search" name="q" value="{{ q }}" placeholder="Part number, description or supplier">
+    <button type="submit">Search</button>
+  </form>
+  {% if q %}<p class="muted">{{ rows|length }} result(s) for "{{ q }}"</p>{% endif %}
+  <table>
+    <thead><tr><th>Part No.</th><th>Description</th><th>Supplier</th><th>Qty</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{{ r.part_no }}</td><td>{{ r.description }}</td><td>{{ r.supplier }}</td><td>{{ r.quantity }}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="muted">No records found.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

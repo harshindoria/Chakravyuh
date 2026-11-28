@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+html, body, #root { height: 100%; }
+body { background: #020617; color: #e2e8f0; margin: 0; }
+
+/* thin dark scrollbars */
+* { scrollbar-width: thin; scrollbar-color: #334155 transparent; }
+
+@keyframes slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.slide-in { animation: slide-in 0.35s ease-out; }
+
+@keyframes flash-red { 0%, 100% { background: rgba(127, 29, 29, 0.25); } 50% { background: rgba(220, 38, 38, 0.55); } }
+.flash-red { animation: flash-red 0.8s ease-in-out 4; }
+
+@keyframes banner-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); } 50% { box-shadow: 0 0 28px 6px rgba(239, 68, 68, 0.45); } }
+.banner-pulse { animation: banner-pulse 1.1s ease-in-out infinite; }
+
+/* CSS-only radar for the empty state */
+.radar { position: relative; width: 180px; height: 180px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(16,185,129,.08) 0 30%, transparent 31%),
+              repeating-radial-gradient(circle, transparent 0 29px, rgba(16,185,129,.25) 30px 31px);
+  border: 1px solid rgba(16,185,129,.35); overflow: hidden; }
+.radar::before { content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(16,185,129,.55), rgba(16,185,129,0) 70deg, transparent 360deg);
+  animation: radar-spin 2.6s linear infinite; }
+.radar::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px;
+  border-radius: 50%; background: #34d399; box-shadow: 0 0 10px #34d399; }
+@keyframes radar-spin { to { transform: rotate(360deg); } }

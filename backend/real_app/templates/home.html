@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Welcome to the Vendor Portal</h1>
+  <p>This portal lets registered suppliers of {{ company }} view part records, search the parts catalogue and download published documents.</p>
+  {% if not user %}<p><a class="btn" href="/login">Sign in to continue</a></p>{% endif %}
+</div>
+<div class="grid">
+  <div class="tile"><b>Records</b><span class="muted">Browse part numbers and supplier quantities.</span><p><a href="/records">Open records &rarr;</a></p></div>
+  <div class="tile"><b>Search</b><span class="muted">Find parts by number, description or supplier.</span><p><a href="/search">Search parts &rarr;</a></p></div>
+  <div class="tile"><b>Documents</b><span class="muted">Catalogues, schedules and vendor guides.</span><p><a href="/documents">View documents &rarr;</a></p></div>
+</div>
+{% endblock %}

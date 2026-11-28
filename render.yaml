@@ -1,0 +1,24 @@
+# Render Blueprint: New → Blueprint → pick this repo. Free plan sleeps after 15 min idle (~1 min to wake).
+services:
+  - type: web
+    runtime: docker
+    name: ai-chakravyuh
+    plan: free
+    healthCheckPath: /_soc/health
+    envVars:
+      - key: SOC_TOKEN
+        generateValue: true          # dashboard password: copy it from the Render "Environment" tab
+      - key: LLM_PROVIDER
+        value: gemini                # falls back to offline automatically if no key
+      - key: GEMINI_API_KEY
+        sync: false                  # paste your key in the Render dashboard (never commit it)
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: CLIENT_IP_HEADER
+        value: x-forwarded-for       # verify with /_soc/whoami after the first deploy (DEPLOY.md step 5)
+      - key: DEMO_MODE
+        value: "false"
+      - key: ALLOW_DEMO_TOOLS
+        value: "true"
+      - key: CANARY_BASE_URL
+        value: auto

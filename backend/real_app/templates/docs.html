@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h1>Documents</h1>
+  <p class="muted">Published documents available to registered vendors.</p>
+  <table>
+    <thead><tr><th>Title</th><th>File</th><th></th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+      <tr><td>{{ d.title }}</td><td><span class="badge">PDF</span> {{ d.filename }}</td><td><a href="/documents/{{ d.id }}/download">Download</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

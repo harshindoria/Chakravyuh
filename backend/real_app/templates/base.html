@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · {{ company }} — Vendor Portal</title>
+  <link rel="stylesheet" href="/static/portal.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="logo">BA</span><span>{{ company }} — Vendor Portal<small>Supplier Collaboration System</small></span></a>
+    <nav class="nav">
+      <a href="/">Home</a>
+      <a href="/records">Records</a>
+      <a href="/search">Search</a>
+      <a href="/documents">Documents</a>
+      {% if user %}<span class="user">{{ user }}</span>{% else %}<a href="/login">Sign in</a>{% endif %}
+    </nav>
+  </header>
+  <main>
+    {% block content %}{{ body_html | safe }}{% endblock %}
+  </main>
+  <footer>&copy; 2026 {{ company }}. Authorised vendors only. All activity is monitored.</footer>
+</body>
+</html>
