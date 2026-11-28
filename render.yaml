@@ -13,7 +13,9 @@ services:
       - key: GEMINI_API_KEY
         sync: false                  # paste your key in the Render dashboard (never commit it)
       - key: GEMINI_MODEL
-        value: gemini-3.5-flash
+        value: gemini-3.1-flash-lite       # fastest in tests (~3 s); free-tier quotas are per model, so…
+      - key: GEMINI_FALLBACK_MODELS
+        value: gemini-3.7-flash,gemini-3.5-flash,gemini-3.6-flash,gemini-3.8-flash   # …these take over on 429/503
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip      # verified with /_soc/whoami: Render sits behind Cloudflare; X-Forwarded-For's
                                      # rightmost entry is Render's internal load balancer (10.x), not the visitor

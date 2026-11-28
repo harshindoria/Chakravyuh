@@ -46,19 +46,48 @@ def test_budget_caps_real_calls(monkeypatch):
     assert results[:4] == [{"ok": True}] * 4 and results[4:] == [None] * 6
 
 
-def test_429_pauses_all_calls(monkeypatch):
+def _fake_gemini(monkeypatch, behaviour):
+    """behaviour: model -> 'ok' | '429' | '503'. Returns the list of models actually called."""
+    from types import SimpleNamespace as NS
+    called = []
+
+    async def generate_content(model, contents, config):
+        called.append(model)
+        b = behaviour.get(model, "ok")
+        if b == "429":
+            raise RuntimeError("429 RESOURCE_EXHAUSTED. {'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'retryDelay': '45976s'}")
+        if b == "503":
+            raise RuntimeError("503 UNAVAILABLE. high demand")
+        return NS(text='{"model": "%s"}' % model)
+    monkeypatch.setattr(llm, "_gemini_client", NS(aio=NS(models=NS(generate_content=generate_content))))
+    return called
+
+
+def test_gemini_falls_back_to_next_model_and_remembers(monkeypatch):
     llm.reset_budget()
     monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
     monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-not-a-real-key")
-    sent = []
+    monkeypatch.setattr(settings, "LLM_MAX_CALLS_PER_MIN", 100)
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "m-primary")
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODELS", "m-busy, m-backup")
+    called = _fake_gemini(monkeypatch, {"m-primary": "429", "m-busy": "503", "m-backup": "ok"})
+    assert asyncio.run(llm.generate_json("s", "u", "", 5)) == {"model": "m-backup"}
+    assert called == ["m-primary", "m-busy", "m-backup"]
+    called.clear()
+    assert asyncio.run(llm.generate_json("s", "u", "", 5)) == {"model": "m-backup"}
+    assert called == ["m-backup"], "models out of quota / busy are skipped on later calls"
 
-    async def quota(system, contents, timeout):
-        sent.append(1)
-        raise RuntimeError("429 RESOURCE_EXHAUSTED. {'retryDelay': '13s'}")
-    monkeypatch.setattr(llm, "_gemini_json", quota)
-    assert asyncio.run(llm.generate_json("s", "u", "", 1)) is None
-    assert asyncio.run(llm.generate_json("s", "u", "", 1)) is None
-    assert len(sent) == 1, "after a 429 no further call is sent during the cooldown"
+
+def test_all_gemini_models_exhausted_falls_back_offline(monkeypatch):
+    llm.reset_budget()
+    monkeypatch.setattr(settings, "LLM_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "test-not-a-real-key")
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "m1")
+    monkeypatch.setattr(settings, "GEMINI_FALLBACK_MODELS", "m2")
+    called = _fake_gemini(monkeypatch, {"m1": "429", "m2": "429"})
+    assert asyncio.run(llm.generate_json("s", "u", "", 5)) is None
+    assert asyncio.run(llm.generate_json("s", "u", "", 5)) is None
+    assert called == ["m1", "m2"], "no further calls while every model is cooling down"
 
 
 # ---------------- Detective pacing ----------------

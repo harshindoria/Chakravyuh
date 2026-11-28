@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "offline"
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-2.5-flash"
+    # tried in order when a model is rate-limited / out of daily quota (free tier: limits are per model)
+    GEMINI_FALLBACK_MODELS: str = ""
     ANTHROPIC_API_KEY: str = ""
     CLAUDE_MODEL: str = "claude-opus-5-5"
     CLAUDE_EFFORT: str = "low"  # low keeps mirage responses fast
@@ -22,7 +24,7 @@ class Settings(BaseSettings):
     MIRAGE_USE_LLM: bool = False  # fake world / pages / PDF text: many calls per attack
     DETECTIVE_USE_LLM: bool = True  # attacker analysis: a few calls per attack, runs in background
     LLM_MAX_CALLS_PER_MIN: int = 4  # global cap across all features (Gemini free tier allows 5/min/model)
-    DETECTIVE_TIMEOUT_SECONDS: float = 20.0
+    DETECTIVE_TIMEOUT_SECONDS: float = 35.0  # background only; leaves room to try a few Gemini models
     DETECTIVE_LLM_MIN_INTERVAL: float = 15.0  # per session: at most one AI analysis every N seconds
     TRUSTED_IPS: str = ""  # comma-separated IPs/CIDRs that are never diverted, e.g. 10.0.0.0/8,198.51.100.7
     DEMO_MODE: bool = True  # trust X-Demo-Client-IP from anyone (localhost demos only!)
@@ -78,6 +80,11 @@ class Settings(BaseSettings):
                 except ValueError:
                     pass  # ignore malformed entries
         return nets
+
+    @property
+    def gemini_models(self) -> list[str]:
+        extra = [m.strip() for m in self.GEMINI_FALLBACK_MODELS.split(",") if m.strip()]
+        return list(dict.fromkeys([self.GEMINI_MODEL, *extra]))
 
     @property
     def demo_tools_enabled(self) -> bool:

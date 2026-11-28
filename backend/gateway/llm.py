@@ -28,6 +28,7 @@ def reset_budget() -> None:
     _call_times.clear()
     _cooldown_until = 0.0
     calls_made = 0
+    _model_cooldown.clear()
 
 
 def budget_available() -> bool:
@@ -111,7 +112,22 @@ def _get_gemini():
     return _gemini_client
 
 
+class AllModelsCoolingDown(Exception):
+    pass
+
+
+_model_cooldown: dict[str, float] = {}  # gemini model -> monotonic time it may be used again
+PER_MODEL_TIMEOUT = 12.0  # seconds per model when more models are left to try
+
+
+def _retry_delay(err: str) -> float:
+    m = re.search(r"retryDelay'?\"?:\s*'?\"?(\d+(?:\.\d+)?)s", err)
+    return max(30.0, float(m.group(1)) + 5) if m else 60.0
+
+
 async def _gemini_json(system: str, contents: str, timeout: float) -> dict | None:
+    """Try GEMINI_MODEL, then GEMINI_FALLBACK_MODELS; a model that is out of quota/overloaded is skipped
+    until its own retry time (free-tier quotas are per model), without pausing the others."""
     global _thinking_supported
     from google.genai import types
 
@@ -122,24 +138,52 @@ async def _gemini_json(system: str, contents: str, timeout: float) -> dict | Non
         return types.GenerateContentConfig(**kw)
 
     client = _get_gemini()
-    try:
-        resp = await asyncio.wait_for(
-            client.aio.models.generate_content(model=settings.GEMINI_MODEL, contents=contents,
-                                               config=cfg(_thinking_supported)),
-            timeout,
-        )
-    except asyncio.TimeoutError:
-        raise
-    except Exception as e:
-        if _thinking_supported and "thinking" in str(e).lower():
-            _thinking_supported = False  # model rejects thinking_budget=0 → retry without it
-            resp = await asyncio.wait_for(
-                client.aio.models.generate_content(model=settings.GEMINI_MODEL, contents=contents, config=cfg(False)),
-                timeout,
-            )
-        else:
+    deadline = time.monotonic() + timeout
+    models = [m for m in settings.gemini_models if time.monotonic() >= _model_cooldown.get(m, 0)]
+    for i, model in enumerate(models):
+        left = deadline - time.monotonic()
+        if left <= 1:
+            raise asyncio.TimeoutError()
+        # one slow model must not eat the whole budget when others are waiting
+        if i < len(models) - 1:
+            left = min(left, PER_MODEL_TIMEOUT)
+        try:
+            try:
+                resp = await asyncio.wait_for(
+                    client.aio.models.generate_content(model=model, contents=contents, config=cfg(_thinking_supported)),
+                    left,
+                )
+            except asyncio.TimeoutError:
+                raise
+            except Exception as e:
+                if _thinking_supported and "thinking" in str(e).lower():
+                    _thinking_supported = False  # model rejects thinking_budget=0 → retry without it
+                    resp = await asyncio.wait_for(
+                        client.aio.models.generate_content(model=model, contents=contents, config=cfg(False)),
+                        max(1.0, deadline - time.monotonic()),
+                    )
+                else:
+                    raise
+        except asyncio.TimeoutError:
+            if i < len(models) - 1 and deadline - time.monotonic() > 1:
+                _model_cooldown[model] = time.monotonic() + 120
+                log.warning("Gemini %s too slow (>%.0fs): skipping it for 2 min, trying the next model", model, left)
+                continue
             raise
-    return _parse(resp.text)
+        except Exception as e:
+            msg = str(e)
+            if "429" in msg or "RESOURCE_EXHAUSTED" in msg:
+                _model_cooldown[model] = time.monotonic() + _retry_delay(msg)
+                log.warning("Gemini %s out of quota: skipping it for %.0fs, trying the next model", model,
+                            _model_cooldown[model] - time.monotonic())
+                continue
+            if "503" in msg or "UNAVAILABLE" in msg or "404" in msg:
+                _model_cooldown[model] = time.monotonic() + (60 if "503" in msg else 3600)
+                log.warning("Gemini %s unavailable (%s): trying the next model", model, msg[:40])
+                continue
+            raise
+        return _parse(resp.text)
+    raise AllModelsCoolingDown("all Gemini models are out of quota or unavailable right now")
 
 
 async def generate_json(system: str, user: str, schema_hint: str, timeout: float) -> dict | None:
@@ -161,7 +205,7 @@ async def generate_json(system: str, user: str, schema_hint: str, timeout: float
         log.warning("LLM (%s) timeout after %.1fs", provider, timeout)
     except Exception as e:
         msg = str(e)
-        if "429" in msg or "RESOURCE_EXHAUSTED" in msg or type(e).__name__ == "RateLimitError":
+        if provider != "gemini" and ("429" in msg or "RESOURCE_EXHAUSTED" in msg or type(e).__name__ == "RateLimitError"):
             _note_rate_limit(msg)
         elif "503" in msg or "UNAVAILABLE" in msg or "overloaded" in msg.lower():
             _note_overloaded()
