@@ -15,7 +15,8 @@ services:
       - key: GEMINI_MODEL
         value: gemini-3.5-flash
       - key: CLIENT_IP_HEADER
-        value: x-forwarded-for       # verify with /_soc/whoami after the first deploy (DEPLOY.md step 5)
+        value: cf-connecting-ip      # verified with /_soc/whoami: Render sits behind Cloudflare; X-Forwarded-For's
+                                     # rightmost entry is Render's internal load balancer (10.x), not the visitor
       - key: DEMO_MODE
         value: "false"
       - key: ALLOW_DEMO_TOOLS

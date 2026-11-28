@@ -71,7 +71,9 @@ Notes:
    (Docker build: dashboard + Python app in one container).
 3. When asked, paste your **`GEMINI_API_KEY`** (or leave it empty to run offline).
 4. Wait for the first build (~5–10 min). Your site: `https://ai-chakravyuh.onrender.com` (or the name Render shows).
-5. **Check the visitor IP (1 minute):** in Render → your service → **Environment**, copy `SOC_TOKEN`, then open
+5. **Check the visitor IP (1 minute).** Verified on 2026-11-29: Render sits behind Cloudflare, so `render.yaml`
+   uses `CLIENT_IP_HEADER=cf-connecting-ip` (X-Forwarded-For looked like `you, cloudflare-edge, 10.x-render-lb`).
+   Re-check after any change: in Render → your service → **Environment**, copy `SOC_TOKEN`, then open
    `https://<your-app>.onrender.com/_soc/whoami?token=<SOC_TOKEN>`:
    - `client_ip_seen` is **your** public IP (compare with https://ifconfig.me) → done.
    - `proxy_headers` shows `cf-connecting-ip` with your IP → set `CLIENT_IP_HEADER=cf-connecting-ip` in Render.
